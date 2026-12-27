@@ -1,0 +1,133 @@
+# Twiggy Genie
+
+Order food from any MCP-capable assistant, or from Twiggy's own chat.
+
+- `server/`: Commerce API, MCP server (`/mcp`), Genie agent, order simulator, evals, tests
+- `web/`: React chat app with voice ordering, readable tool trace, live cart and order tracking
+
+**Try it in one click:** open the web app and press "Try the demo" (veg, peanut allergy, Bengaluru).
+
+| Brief | Where |
+|---|---|
+| M1 Auth and profile | `server/src/auth.ts` |
+| M2 Commerce API and lifecycle | `server/src/commerce.ts`, `simulator.ts`, `app.ts` |
+| M3 MCP server | `server/src/mcp.ts` |
+| M4 Genie agent | `server/src/agent.ts`, backup planner in `basic.ts` |
+| M5 Guardrails in code | `server/src/rules.ts`, `constraints.ts`; attacks in `server/test/attacks.test.ts` |
+| M6 Evals | `server/scripts/eval.ts` |
+| G1 Streaming and trace, G2 "my usual", G3 live tracking (SSE) | `agent.ts`, `app.ts`, `web/src/App.tsx` |
+| Bonus: voice, Hinglish and Hindi, time-of-day ideas, food types available in your city | `web/src/voice.ts`, `constraints.ts`, `commerce.suggestions` |
+| Dish drawings (original SVG, no image files) | `web/src/food.tsx` |
+
+## Run locally
+
+Needs Node 20+ and Postgres (`docker compose up -d db`, or a Neon connection string).
+
+```bash
+cd server && npm install && cp .env.example .env   # fill AUTH_SECRET and LLM_API_KEY
+npm run dev                                        # creates tables and seeds on start
+
+cd web && npm install && cp .env.example .env
+npm run dev                                        # http://localhost:5173
+```
+
+## Get a test token
+
+```bash
+curl -X POST http://localhost:4000/api/eval/token -H 'content-type: application/json' \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
+```
+
+This endpoint is open because the assignment's tests require it. It only creates new, empty users and is rate limited.
+In the web app, "Connect another assistant" copies your own token.
+
+## Connect an MCP client
+
+Endpoint: `POST <server>/mcp` (Streamable HTTP, stateless), header `Authorization: Bearer <token>`.
+
+**MCP Inspector:** `npx @modelcontextprotocol/inspector`, choose Streamable HTTP, enter the URL and header.
+
+**Cursor** (`~/.cursor/mcp.json`):
+
+```json
+{ "mcpServers": { "twiggy": { "url": "http://localhost:4000/mcp", "headers": { "Authorization": "Bearer TOKEN" } } } }
+```
+
+**Claude Desktop** (through the `mcp-remote` bridge, in `claude_desktop_config.json`):
+
+```json
+{ "mcpServers": { "twiggy": { "command": "npx",
+  "args": ["-y", "mcp-remote", "https://YOUR-SERVER/mcp", "--header", "Authorization:${AUTH}"],
+  "env": { "AUTH": "Bearer TOKEN" } } } }
+```
+
+Tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`.
+
+## Voice
+
+Tap the mic, speak, and Genie answers out loud and listens again when it needs an answer. Uses the browser's own speech
+engine (Chrome, Edge, Safari), so there is no extra key. The browser maker may process the audio online. Needs HTTPS or localhost.
+
+- Genie never listens while it is speaking, so it cannot hear its own "say yes" and confirm an order.
+- A "yes" the browser was unsure about is not sent. Genie asks for it again.
+- Spoken words go through the same gate as typed ones: preview first, then yes, and twice above ₹2,000.
+
+## You choose, Genie adds
+
+Searching never changes the cart. Genie shows up to six options from different restaurants, and only adds one when the user taps it,
+says "2", "the second one", "pehla wala" or "the cheapest", names both dish and restaurant, or says "you choose".
+The rule is in code (`choice.ts`), so the AI model cannot skip it. Emptying a cart from another restaurant also needs a yes.
+
+## Languages
+
+Genie answers in the language of the message. Fixed texts (previews, questions, errors) exist in English, Hinglish and Hindi (`phrases.ts`).
+For other languages the AI model writes and translates, so they need an API key. Allergies said in chat are read by code in
+English, Hinglish, Hindi and a few Telugu words. For other languages, set allergies in the profile, which always applies.
+
+## REST API
+
+All need `Authorization: Bearer <token>` except signup, login and the eval token.
+
+`POST /api/auth/signup`, `/api/auth/login`, `/api/auth/revoke` · `GET|PUT /api/profile` · `GET /api/restaurants?cuisine=&veg_only=&max_price=&min_rating=&max_eta_minutes=`
+· `GET /api/restaurants/:id/menu` · `GET /api/cart` · `POST /api/cart/items` · `POST /api/orders/preview` · `POST /api/orders`
+· `GET /api/orders`, `/api/orders/:id`, `/api/orders/stream` · `POST /api/orders/:id/cancel` · `GET /api/suggestions` · `GET|POST|DELETE /api/chat`
+
+## Tests and evals
+
+```bash
+cd server
+npm test                          # uses the database twiggy_test (override with TEST_DATABASE_URL)
+npm run eval                      # all 40 intents with a real model; writes EVAL_RESULTS.md
+npm run eval -- --basic            # the backup planner only, no key; writes EVAL_RESULTS_BASIC.md
+npm run eval -- --limit=25 --delay=10000   # slower, for tight rate limits
+```
+
+**With the AI model:** see [server/EVAL_RESULTS.md](server/EVAL_RESULTS.md).
+
+**Backup planner, no AI model** ([details](server/EVAL_RESULTS_BASIC.md)): 39 of 40 intents succeed, 34 of 34 that the dataset can satisfy, 0 constraint violations, 2.6 tool calls and 0.1 s on average, no model cost. These are not numbers for the AI model.
+
+Six sample intents ask for something the dataset does not have in that city (for example biryani in Pune, or "Spice House 7",
+which does not exist). The eval checks this against the raw data and reports them separately.
+
+## Deploy
+
+1. **Database:** create a Postgres database (Neon or Railway) and copy its connection string.
+2. **Backend on Railway:** new project from this repo, root directory `server`, start command `npm start`.
+   Set `NODE_ENV=production`, `DATABASE_URL`, `AUTH_SECRET` (32+ characters: `openssl rand -hex 32`), `LLM_API_KEY`, `LLM_MODEL`, `WEB_ORIGIN`. Generate a public domain.
+3. **Frontend on Vercel:** import the repo, root directory `web`, set `VITE_API_URL` to the Railway URL.
+4. Set `WEB_ORIGIN` on Railway to the Vercel URL (no trailing slash) and redeploy.
+5. Check `<server>/health`, sign up in the app, place an order, and connect MCP Inspector to `<server>/mcp`.
+
+## Known limits
+
+- When the AI model fails or has no key, a rule-based planner answers and the chat says so. It understands short requests only.
+- An outside MCP client can call `preview_order` then `place_order` without asking its user. The server cannot see that
+  conversation. In Genie the "yes" is enforced in code.
+- Every restaurant is treated as open if `is_open` is true. Set `ENFORCE_HOURS=true` to also apply `open_hours` (IST).
+- Addresses have no geocoding: ETA uses the city centre unless `lat`/`lng` are given.
+- ETA = slowest dish's prep time + straight-line distance at 25 km/h.
+- The dataset has no fish allergen label, so fish is detected from the dish name. For allergies with no label at all (sesame, mustard) the preview says it cannot check.
+- Genie reads allergens, diet and budget from messages with English, Hinglish and basic Hindi patterns. Profile allergies are
+  always enforced; an unusual phrasing of a new one depends on the model passing it on.
+- Limits stated in a chat last until an order is placed or "New chat" is pressed.
+- Rate limits are in memory (single server instance). Tokens last 30 days. "Reset my token" cancels all of a user's tokens at once.

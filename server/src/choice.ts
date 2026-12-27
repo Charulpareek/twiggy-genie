@@ -54,7 +54,8 @@ export function rejected(text: string): string[] {
 }
 
 export function parseQuantity(text: string, place = ""): number | undefined {
-  const t = plain(text).replace(place, " ");
+  // Restaurant names end in a number ("Tadka Cafe 73"), which is not a quantity.
+   const t = plain(text).replace(place, " ").replace(/\b(?:cafe|co|corner|darbar|express|house|hub|junction|kitchen|point)\s+\d{1,3}\b/gi, " ");
   const n = t.match(new RegExp(`\\bfor ${NUM}\\b`, "i"))?.[1] ?? t.match(new RegExp(`\\b${NUM}\\b(?!\\s+(?:option|wala|wali|of (?:the|these)))`, "i"))?.[1];
   return n ? Math.max(1, Math.min(50, toNumber(n))) : undefined;
 }

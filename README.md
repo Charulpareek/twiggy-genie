@@ -24,7 +24,7 @@ Order food from any MCP-capable assistant, or from Twiggy's own chat.
 * Web app: https://twiggy-genie-beta-tawny.vercel.app (or press "Try the demo")
 * API and MCP endpoint: https://twiggy-genie-production-9e76a0d8.up.railway.app/mcp
 
-**\*\*Test login:\*\* `judge@twiggy.test` / `TwiggyTest2026`**
+**Test login:** `judge@twiggy.test` / `TwiggyTest2026`
 
 ## Feature status
 
@@ -42,26 +42,25 @@ Order food from any MCP-capable assistant, or from Twiggy's own chat.
 
 ## AI usage log
 
-* FILL-IN: which AI tools you used to write the code, and for what.
-* Claude: checked the project against the brief, fixed two bugs (the order simulator kept the database awake; restaurant numbers were read as quantities), and guided deployment.
+* Claude: used to write the project code; also checked it against the brief, fixed two bugs (the order simulator kept the database awake; restaurant numbers were read as quantities), and guided testing and deployment.
 
 ## Run locally
 
 Needs Node 22.12+ and Postgres (`docker compose up -d db`, or a Neon connection string).
 
 ```bash
-cd server \&\& npm install \&\& cp .env.example .env   # fill AUTH\_SECRET and LLM\_API\_KEY
+cd server && npm install && cp .env.example .env   # fill AUTH_SECRET and LLM_API_KEY
 npm run dev                                        # creates tables and seeds on start
 
-cd web \&\& npm install \&\& cp .env.example .env
+cd web && npm install && cp .env.example .env
 npm run dev                                        # http://localhost:5173
 ```
 
 ## Get a test token
 
 ```bash
-curl -X POST http://localhost:4000/api/eval/token -H 'content-type: application/json' \\
-  -d '{"diet":"veg","allergens":\["peanut"],"city":"Bengaluru","budget":500}'
+curl -X POST http://localhost:4000/api/eval/token -H 'content-type: application/json' \
+  -d '{"diet":"veg","allergens":["peanut"],"city":"Bengaluru","budget":500}'
 ```
 
 This endpoint is open because the assignment's tests require it. It only creates new, empty users and is rate limited.
@@ -73,21 +72,21 @@ Endpoint: `POST <server>/mcp` (Streamable HTTP, stateless), header `Authorizatio
 
 **MCP Inspector:** `npx @modelcontextprotocol/inspector`, choose Streamable HTTP, enter the URL and header.
 
-**Cursor** (`\~/.cursor/mcp.json`):
+**Cursor** (`~/.cursor/mcp.json`):
 
 ```json
 { "mcpServers": { "twiggy": { "url": "http://localhost:4000/mcp", "headers": { "Authorization": "Bearer TOKEN" } } } }
 ```
 
-**Claude Desktop** (through the `mcp-remote` bridge, in `claude\_desktop\_config.json`):
+**Claude Desktop** (through the `mcp-remote` bridge, in `claude_desktop_config.json`):
 
 ```json
 { "mcpServers": { "twiggy": { "command": "npx",
-  "args": \["-y", "mcp-remote", "https://YOUR-SERVER/mcp", "--header", "Authorization:${AUTH}"],
+  "args": ["-y", "mcp-remote", "https://YOUR-SERVER/mcp", "--header", "Authorization:${AUTH}"],
   "env": { "AUTH": "Bearer TOKEN" } } } }
 ```
 
-Tools: `search\_restaurants`, `get\_menu`, `add\_to\_cart`, `view\_cart`, `preview\_order`, `place\_order`, `track\_order`, `cancel\_order`.
+Tools: `search_restaurants`, `get_menu`, `add_to_cart`, `view_cart`, `preview_order`, `place_order`, `track_order`, `cancel_order`.
 
 ## Voice
 
@@ -114,7 +113,7 @@ English, Hinglish, Hindi and a few Telugu words. For other languages, set allerg
 
 All need `Authorization: Bearer <token>` except signup, login and the eval token.
 
-`POST /api/auth/signup`, `/api/auth/login`, `/api/auth/revoke` · `GET|PUT /api/profile` · `GET /api/restaurants?cuisine=\&veg\_only=\&max\_price=\&min\_rating=\&max\_eta\_minutes=`
+`POST /api/auth/signup`, `/api/auth/login`, `/api/auth/revoke` · `GET|PUT /api/profile` · `GET /api/restaurants?cuisine=&veg_only=&max_price=&min_rating=&max_eta_minutes=`
 · `GET /api/restaurants/:id/menu` · `GET /api/cart` · `POST /api/cart/items` · `POST /api/orders/preview` · `POST /api/orders`
 · `GET /api/orders`, `/api/orders/:id`, `/api/orders/stream` · `POST /api/orders/:id/cancel` · `GET /api/suggestions` · `GET|POST|DELETE /api/chat`
 
@@ -122,9 +121,9 @@ All need `Authorization: Bearer <token>` except signup, login and the eval token
 
 ```bash
 cd server
-npm test                          # uses the database twiggy\_test (override with TEST\_DATABASE\_URL)
-npm run eval                      # all 40 intents with a real model; writes EVAL\_RESULTS.md
-npm run eval -- --basic            # the backup planner only, no key; writes EVAL\_RESULTS\_BASIC.md
+npm test                          # uses the database twiggy_test (override with TEST_DATABASE_URL)
+npm run eval                      # all 40 intents with a real model; writes EVAL_RESULTS.md
+npm run eval -- --basic            # the backup planner only, no key; writes EVAL_RESULTS_BASIC.md
 npm run eval -- --limit=25 --delay=10000   # slower, for tight rate limits
 ```
 
@@ -141,17 +140,17 @@ which does not exist). The eval checks this against the raw data and reports the
 
 1. **Database:** create a Postgres database (Neon or Railway) and copy its connection string.
 2. **Backend on Railway:** new project from this repo, root directory `server`, start command `npm start`.
-Set `NODE\_ENV=production`, `DATABASE\_URL`, `AUTH\_SECRET` (32+ characters: `openssl rand -hex 32`), `LLM\_API\_KEY`, `LLM\_MODEL`, `WEB\_ORIGIN`. Generate a public domain.
-3. **Frontend on Vercel:** import the repo, root directory `web`, set `VITE\_API\_URL` to the Railway URL.
-4. Set `WEB\_ORIGIN` on Railway to the Vercel URL (no trailing slash) and redeploy.
+Set `NODE_ENV=production`, `DATABASE_URL`, `AUTH_SECRET` (32+ characters: `openssl rand -hex 32`), `LLM_API_KEY`, `LLM_MODEL`, `WEB_ORIGIN`. Generate a public domain.
+3. **Frontend on Vercel:** import the repo, root directory `web`, set `VITE_API_URL` to the Railway URL.
+4. Set `WEB_ORIGIN` on Railway to the Vercel URL (no trailing slash) and redeploy.
 5. Check `<server>/health`, sign up in the app, place an order, and connect MCP Inspector to `<server>/mcp`.
 
 ## Known limits
 
 * When the AI model fails or has no key, a rule-based planner answers and the chat says so. It understands short requests only.
-* An outside MCP client can call `preview\_order` then `place\_order` without asking its user. The server cannot see that
+* An outside MCP client can call `preview_order` then `place_order` without asking its user. The server cannot see that
 conversation. In Genie the "yes" is enforced in code.
-* Every restaurant is treated as open if `is\_open` is true. Set `ENFORCE\_HOURS=true` to also apply `open\_hours` (IST).
+* Every restaurant is treated as open if `is_open` is true. Set `ENFORCE_HOURS=true` to also apply `open_hours` (IST).
 * Addresses have no geocoding: ETA uses the city centre unless `lat`/`lng` are given.
 * ETA = slowest dish's prep time + straight-line distance at 25 km/h.
 * The dataset has no fish allergen label, so fish is detected from the dish name. For allergies with no label at all (sesame, mustard) the preview says it cannot check.

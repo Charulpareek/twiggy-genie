@@ -139,8 +139,7 @@ export function createApp(llm: Llm = callLlm) {
   });
 
   app.post("/mcp", limit(300, byUser), handleMcp);
-  app.all("/mcp", (_req, res) => void res.status(405).set("Allow", "POST").end());
-
+  app.all("/mcp", (_req, res) => void res.status(405).set("Allow", "POST").send("This is the MCP endpoint. Connect with an MCP client (POST), not a browser."));
   app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
     if (err instanceof z.ZodError) return res.status(400).json({ error: "INVALID_INPUT", message: z.prettifyError(err) });
     if (err instanceof AppError && err.status === 401) res.set("WWW-Authenticate", "Bearer");
